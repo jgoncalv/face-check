@@ -6,3 +6,6 @@
 - [Mobile Circle head](https://dribbble.com/shots/7841923-Facial-Recognition-Registration-for-Events) Moving the head around to complete
 - [Web with landmarks](https://dribbble.com/shots/24488085-Biometric-Face-Recognition-POS-for-Cashier) Standing still but for the web
 
+### Mediapipe
+- [Face Landmarks Guide](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker?hl=fr)
+- [Face landmarks Code Example](https://codepen.io/mediapipe-preview/pen/OJBVQJm)
