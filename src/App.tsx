@@ -1,8 +1,10 @@
 import { useCamera } from "@/hooks/use-camera.ts";
 import { Card, CardContent, CardTitle } from "@/components/ui/card.tsx";
+import { useFaceLandmarker } from "@/hooks/use-face-landmarker.ts";
 
 function App() {
   const { isRunning, error, videoRef } = useCamera();
+  const { faceLandmarker, error, isLoaded } = useFaceLandmarker();
 
   if (error) {
     return (
