@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FaceLandmarker, FilesetResolver } from "@mediapipe/tasks-vision";
 
 export const useFaceLandmarker = () => {
@@ -21,6 +21,7 @@ export const useFaceLandmarker = () => {
               delegate: "GPU",
             },
             outputFaceBlendshapes: true,
+            outputFacialTransformationMatrixes: true,
             runningMode: "VIDEO",
             numFaces: 1,
           },
@@ -42,5 +43,14 @@ export const useFaceLandmarker = () => {
     };
   }, []);
 
-  return { faceLandmarker, isLoaded, error };
+  const detectForVideo = useCallback(
+    (video: HTMLVideoElement) => {
+      if (!faceLandmarker.current) return;
+
+      return faceLandmarker.current.detectForVideo(video, performance.now());
+    },
+    [faceLandmarker],
+  );
+
+  return { faceLandmarker, detectForVideo, isLoaded, error };
 };

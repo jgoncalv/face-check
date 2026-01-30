@@ -17,8 +17,11 @@ export const useCamera = () => {
 
         if (videoRef.current) {
           videoRef.current.srcObject = stream;
+          await new Promise(
+            (resolve) => (videoRef.current!.onloadeddata = resolve),
+          );
+          setIsRunning(true);
         }
-        setIsRunning(true);
       } catch (error) {
         setError(
           error instanceof Error
