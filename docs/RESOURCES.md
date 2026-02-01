@@ -9,3 +9,9 @@
 ### Mediapipe
 - [Face Landmarks Guide](https://ai.google.dev/edge/mediapipe/solutions/vision/face_landmarker?hl=fr)
 - [Face landmarks Code Example](https://codepen.io/mediapipe-preview/pen/OJBVQJm)
+
+### Capture frame
+- [Capture frame](https://serversideup.net/blog/capturing-an-image-from-an-html5-canvas-or-video-element/)
+
+### Rotation Euler
+- [Three js](https://threejs.org/docs/#Euler)
