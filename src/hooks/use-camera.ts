@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 export const useCamera = () => {
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -38,5 +38,17 @@ export const useCamera = () => {
     };
   }, []);
 
-  return { videoRef, isRunning, error };
+  // Capture the frame and return the image url.
+  const captureFrame = useCallback((): string | null => {
+    const video = videoRef.current;
+    if (!video) return null;
+
+    const canvas = document.createElement("canvas");
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    canvas.getContext("2d")!.drawImage(video, 0, 0);
+    return canvas.toDataURL("image/jpeg");
+  }, []);
+
+  return { videoRef, isRunning, error, captureFrame };
 };
