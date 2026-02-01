@@ -4,16 +4,19 @@ import {
   useEffect,
   useImperativeHandle,
   useRef,
+  useState,
 } from "react";
 
 export type WebCamRef = {
   captureFrame: () => string | null;
   video: HTMLVideoElement | null;
+  isRunning: boolean;
 };
 
 export const WebCam = forwardRef<WebCamRef>((_props, ref) => {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const [isRunning, setIsRunning] = useState(false);
 
   const captureFrame = useCallback((): string | null => {
     const video = videoRef.current;
@@ -31,8 +34,9 @@ export const WebCam = forwardRef<WebCamRef>((_props, ref) => {
     () => ({
       captureFrame,
       video: videoRef.current,
+      isRunning,
     }),
-    [captureFrame],
+    [captureFrame, isRunning],
   );
 
   useEffect(() => {
@@ -49,7 +53,7 @@ export const WebCam = forwardRef<WebCamRef>((_props, ref) => {
           await new Promise(
             (resolve) => (videoRef.current!.onloadeddata = resolve),
           );
-          // setIsRunning(true);
+          setIsRunning(true);
         }
       } catch (error) {
         // setError(

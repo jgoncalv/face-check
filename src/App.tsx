@@ -1,239 +1,133 @@
-import { Card, CardContent, CardFooter } from "@/components/ui/card.tsx";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.tsx";
 import { useFaceLandmarker } from "@/hooks/use-face-landmarker.ts";
-import { useEffect, useRef, useState } from "react";
-import { Button } from "@/components/ui/button.tsx";
+import { useRef } from "react";
 import { WebCam, type WebCamRef } from "@/components/webcam.tsx";
-import { Matrix4, Euler } from "three";
 import { CamOverlay } from "@/components/cam-overlay.tsx";
-
-type Rotation = {
-  yaw: number;
-};
-
-function extractRotationFromMatrix(data: number[]): Rotation {
-  const matrix = new Matrix4().fromArray(data);
-  const euler = new Euler().setFromRotationMatrix(matrix);
-
-  return { yaw: euler.y };
-}
-
-export type Position = "center" | "left" | "right";
-
-function getHeadPosition(rotation: Rotation): Position {
-  if (rotation.yaw < 0.3 && rotation.yaw > -0.3) {
-    return "center";
-  } else if (rotation.yaw > 0.3) {
-    return "left";
-  } else {
-    return "right";
-  }
-}
+import { Check, Circle } from "lucide-react";
+import { useAnimationFrameLoop } from "@/hooks/use-animation-frame.ts";
+import { usePositionCaptured } from "@/hooks/use-position-captured.ts";
+import { DownloadBtn } from "@/components/download-btn.tsx";
+import {
+  extractRotationFromMatrix,
+  getHeadPosition,
+} from "@/utils/rotations.ts";
+import { getFaceExpressions } from "@/utils/expressions.ts";
 
 function App() {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const webcamRef = useRef<WebCamRef | null>(null);
   const { isLoaded, detectForVideo } = useFaceLandmarker();
-  const [liveCheckState, setLiveCheckState] = useState<{
-    center: string | null;
-    left: string | null;
-    right: string | null;
-  }>({
-    center: null,
-    left: null,
-    right: null,
-  });
-  const animationFrameRef = useRef<number | null>(null);
+  const { positionCaptured, capture, positionsCheckedRef, step, progress } =
+    usePositionCaptured();
   const lastVideoTimeRef = useRef<number>(-1);
-  const positionsCheckedRef = useRef({
-    left: false,
-    center: false,
-    right: false,
-  });
 
-  useEffect(() => {
-    function processFrame() {
-      const webcam = webcamRef.current;
-      const video = webcam?.video;
-      if (!video || !webcam || !isLoaded) return;
+  useAnimationFrameLoop(() => {
+    const webcam = webcamRef.current;
+    const video = webcam?.video;
+    if (!video || !webcam || !isLoaded || !webcam.isRunning) return;
 
-      // We need to wait the camera to have loaded the dimensions
-      // Otherwise we can't detect for video
-      // TODO: need to figure out a better way to do this
-      if (video.videoWidth === 0 || video.videoHeight === 0) {
-        animationFrameRef.current = window.requestAnimationFrame(processFrame);
-        return;
-      }
+    if (lastVideoTimeRef.current !== video.currentTime) {
+      lastVideoTimeRef.current = video.currentTime;
+      const result = detectForVideo(video);
 
-      if (lastVideoTimeRef.current !== video.currentTime) {
-        lastVideoTimeRef.current = video.currentTime;
-        const result = detectForVideo(video);
+      const facialTranformationMatrixes =
+        result?.facialTransformationMatrixes?.[0]?.data ?? [];
+      const categories = result?.faceBlendshapes?.[0]?.categories ?? [];
 
-        const facialTranformationMatrixes =
-          result?.facialTransformationMatrixes?.[0]?.data ?? [];
-        if (facialTranformationMatrixes?.length) {
-          const rotation = extractRotationFromMatrix(
-            facialTranformationMatrixes,
-          );
+      // Adding this one to try
+      if (categories?.length) {
+        const expressions = getFaceExpressions(categories);
 
-          const position = getHeadPosition(rotation);
-
-          // The only way to get the positions checked is by using a ref
-          // Because we are in a loop it doesn't have access to the updated state
-          if (!positionsCheckedRef.current[position]) {
-            setLiveCheckState((p) => {
-              return {
-                ...p,
-                [position]: webcam.captureFrame(),
-              };
-            });
-            positionsCheckedRef.current[position] = true;
+        if (expressions.isSmiling) {
+          if (!positionsCheckedRef.current.smile) {
+            const imageUrl = webcam.captureFrame();
+            if (imageUrl) {
+              capture("smile", imageUrl);
+            }
           }
         }
       }
 
-      animationFrameRef.current = window.requestAnimationFrame(processFrame);
-    }
+      // This one is to check the head rotation around Y axis
+      if (facialTranformationMatrixes?.length) {
+        const rotation = extractRotationFromMatrix(facialTranformationMatrixes);
+        const position = getHeadPosition(rotation);
 
-    animationFrameRef.current = window.requestAnimationFrame(processFrame);
-
-    return () => {
-      if (animationFrameRef.current) {
-        window.cancelAnimationFrame(animationFrameRef.current);
+        // The only way to get the positions checked is by using a ref
+        // Because we are in a loop it doesn't have access to the updated state
+        if (!positionsCheckedRef.current[position]) {
+          const imageUrl = webcam.captureFrame();
+          if (imageUrl) {
+            capture(position, imageUrl);
+          }
+        }
       }
-    };
-  }, [isLoaded, detectForVideo]);
+    }
+  }, isLoaded);
 
-  // Run the image processing pipeline when the camera and mediapipe ia is ready.
-  // useEffect(() => {
-  //   if (
-  //     // !isCameraRunning ||
-  //     !isLoaded ||
-  //     !canvasRef.current ||
-  //     !webcamRef.current?.video
-  //   )
-  //     return;
-  //
-  //   const ctx = canvasRef.current.getContext("2d");
-  //   if (!ctx) return;
-  //
-  //   const drawingUtils = new DrawingUtils(ctx);
-  //
-  //   function processFrame() {
-  //     const video = webcamRef.current?.video;
-  //
-  //     if (!video) return;
-  //
-  //     const result = detectForVideo(video);
-  //
-  //     if (result?.faceBlendshapes?.[0]?.categories) {
-  //       const categories = result.faceBlendshapes[0].categories;
-  //       const getScore = (name: string) => {
-  //         return (
-  //           categories.find((cat) => cat.categoryName === name)?.score ?? 0
-  //         );
-  //       };
-  //
-  //       const smileRight = getScore("mouthSmileRight");
-  //       const smileLeft = getScore("mouthSmileLeft");
-  //
-  //       const smile = (smileLeft + smileRight) / 2;
-  //
-  //       // He is smiling
-  //       if (smile > 0.5) {
-  //         const url = webcamRef.current?.captureFrame();
-  //
-  //         if (url) {
-  //           setLiveCheckState((p) => [
-  //             ...p,
-  //             {
-  //               capturedImage: url,
-  //             },
-  //           ]);
-  //         }
-  //       }
-  //     }
-  //
-  //     canvasRef.current!.width = video.videoWidth;
-  //     canvasRef.current!.height = video.videoHeight;
-  //     if (result?.faceLandmarks) {
-  //       for (const landmarks of result.faceLandmarks) {
-  //         drawingUtils.drawConnectors(
-  //           landmarks,
-  //           FaceLandmarker.FACE_LANDMARKS_CONTOURS,
-  //           { color: "white", lineWidth: 1 },
-  //         );
-  //       }
-  //     }
-  //
-  //     if (video.readyState === video.HAVE_ENOUGH_DATA) {
-  //       animationFrameRef.current = window.requestAnimationFrame(processFrame);
-  //     }
-  //   }
-  //
-  //   processFrame();
-  //
-  //   return () => {
-  //     if (animationFrameRef.current) {
-  //       window.cancelAnimationFrame(animationFrameRef.current);
-  //     }
-  //   };
-  // }, [isLoaded]);
-
-  console.log(liveCheckState);
   return (
     <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="flex flex-row w-full items-center justify-center gap-8 max-w-4xl">
         <div className="relative w-full aspect-3/4 max-w-100 overflow-hidden rounded-3xl bg-black/90">
-          {/* Camera feedback */}
+          {/* Camera  */}
           <WebCam ref={webcamRef} />
-          {/*<video*/}
-          {/*  className="absolute inset-0 w-full h-full rotate-y-180 object-cover"*/}
-          {/*  ref={videoRef}*/}
-          {/*  autoPlay*/}
-          {/*  playsInline*/}
-          {/*/>*/}
-          <canvas
-            ref={canvasRef}
-            className="absolute inset-0 w-full h-full rotate-y-180 object-cover"
-          />
 
-          <CamOverlay
-            step={
-              liveCheckState.center &&
-              liveCheckState.left &&
-              liveCheckState.right
-                ? "complete"
-                : "center"
-            }
-          />
-
-          {/* Loader camera */}
-          {/*{!isCameraRunning && (*/}
-          {/*  <div className="absolute inset-0 flex items-center justify-center">*/}
-          {/*    <p>Loading camera ...</p>*/}
-          {/*  </div>*/}
-          {/*)}*/}
+          {/* Overlay */}
+          <CamOverlay step={step} progress={progress} />
         </div>
-        <div>
-          <Card>
-            <CardContent>
-              <div className="flex flex-row gap-2 relative overflow-hidden">
-                {/*{liveCheckState.map(({ capturedImage }, index) => (*/}
-                {/*  <div className="h-16 w-16 border-border border rounded">*/}
-                {/*    <img*/}
-                {/*      src={capturedImage}*/}
-                {/*      alt={`Face ${index + 1}`}*/}
-                {/*      className="absolute inset-0 object-cover"*/}
-                {/*    />*/}
-                {/*  </div>*/}
-                {/*))}*/}
-              </div>
-            </CardContent>
-            <CardFooter>
-              <Button>Download</Button>
-            </CardFooter>
-          </Card>
-        </div>
+        <Card className="w-full max-w-sm">
+          <CardHeader>
+            <CardTitle className="text-lg">Progression</CardTitle>
+            <CardDescription>
+              {step === "complete"
+                ? "We captured all images !"
+                : "Turn your head slowly left to right to capture images."}
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="flex items-center justify-center gap-6">
+              {Object.entries(positionCaptured).map(([position, imageUrl]) => (
+                <div className={"flex flex-col items-center gap-2"}>
+                  <div
+                    className="relative size-14  border-border border rounded flex items-center justify-center overflow-hidden"
+                    key={position}
+                  >
+                    {imageUrl && (
+                      <img
+                        src={imageUrl}
+                        alt={position}
+                        loading="lazy"
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                    <div className="absolute inset-0 flex items-center justify-center">
+                      {imageUrl ? (
+                        <Check className="h-5 w-5 text-green-600" />
+                      ) : (
+                        <Circle className="h-5 w-5 text-muted-foreground" />
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-sm text-center">{position}</div>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+          <CardFooter>
+            <DownloadBtn
+              isDisabled={step !== "complete"}
+              imagesUrl={Object.values(positionCaptured).map(
+                (imageUrl) => imageUrl ?? "",
+              )}
+            />
+          </CardFooter>
+        </Card>
       </div>
     </div>
   );
